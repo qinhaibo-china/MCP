@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MySQL AI 助手 - MCP 客户端</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #0f0f23 0%, #1a1a3e 50%, #0f0f23 100%);
+            color: #e8e8e8;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* 头部 */
+        .header {
+            background: linear-gradient(90deg, rgba(0,217,255,0.2) 0%, rgba(0,184,212,0.1) 100%);
+            padding: 15px 25px;
+            border-bottom: 1px solid rgba(0,217,255,0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 20px rgba(0,217,255,0.1);
+        }
+        
+        .header h1 {
+            font-size: 1.4em;
+            background: linear-gradient(90deg, #00d9ff, #00b8d4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 600;
+        }
+        
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85em;
+            color: #888;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ff5252;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-dot.connected { background: #00c853; }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        /* 聊天区域 */
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .chat-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .chat-container::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.05);
+        }
+        
+        .chat-container::-webkit-scrollbar-thumb {
+            background: rgba(0,217,255,0.3);
+            border-radius: 4px;
+        }
+        
+        .message {
+            display: flex;
+            animation: slideIn 0.3s ease;
+            max-width: 85%;
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .message.user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+        
+        .message.assistant {
+            align-self: flex-start;
+        }
+        
+        .avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2em;
+            flex-shrink: 0;
+        }
+        
+        .message.user .avatar {
+            background: linear-gradient(135deg, #00d9ff, #00b8d4);
+            margin-left: 12px;
+        }
+        
+        .message.assistant .avatar {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            margin-right: 12px;
+        }
+        
+        .message-content {
+            padding: 14px 18px;
+            border-radius: 16px;
+            line-height: 1.6;
+            font-size: 0.95em;
+        }
+        
+        .message.user .message-content {
+            background: linear-gradient(135deg, #00d9ff, #00b8d4);
+            color: #0f0f23;
+            border-bottom-right-radius: 4px;
+        }
+        
+        .message.assistant .message-content {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-bottom-left-radius: 4px;
+        }
+        
+        .message-content pre {
+            background: rgba(0,0,0,0.4);
+            padding: 12px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 10px 0;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.85em;
+            line-height: 1.5;
+        }
+        
+        .message-content code {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            background: rgba(0,0,0,0.3);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+        
+        .message-content p { margin: 8px 0; }
+        
+        .message-content ul, .message-content ol {
+            margin: 8px 0;
+            padding-left: 20px;
+        }
+        
+        .message-content li { margin: 4px 0; }
+        
+        /* 输入区域 */
+        .input-area {
+            padding: 20px 25px;
+            background: rgba(0,0,0,0.3);
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .input-wrapper {
+            display: flex;
+            gap: 12px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        #userInput {
+            flex: 1;
+            padding: 14px 20px;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 28px;
+            background: rgba(255,255,255,0.08);
+            color: #fff;
+            font-size: 0.95em;
+            outline: none;
+            transition: all 0.2s;
+        }
+        
+        #userInput:focus {
+            border-color: #00d9ff;
+            background: rgba(255,255,255,0.12);
+            box-shadow: 0 0 20px rgba(0,217,255,0.2);
+        }
+        
+        #userInput::placeholder { color: #666; }
+        
+        #sendBtn {
+            padding: 14px 32px;
+            background: linear-gradient(135deg, #00d9ff, #00b8d4);
+            color: #0f0f23;
+            border: none;
+            border-radius: 28px;
+            font-weight: 600;
+            font-size: 0.95em;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        #sendBtn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 20px rgba(0,217,255,0.4);
+        }
+        
+        #sendBtn:disabled {
+            background: #444;
+            color: #888;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        /* 快捷操作 */
+        .quick-actions {
+            padding: 15px 25px;
+            background: rgba(0,0,0,0.2);
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .quick-action {
+            padding: 8px 16px;
+            background: rgba(0,217,255,0.15);
+            border: 1px solid rgba(0,217,255,0.3);
+            border-radius: 20px;
+            color: #00d9ff;
+            font-size: 0.85em;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .quick-action:hover {
+            background: rgba(0,217,255,0.25);
+            transform: translateY(-2px);
+        }
+        
+        /* 加载动画 */
+        .typing-indicator {
+            display: flex;
+            gap: 5px;
+            padding: 10px 0;
+        }
+        
+        .typing-indicator span {
+            width: 8px;
+            height: 8px;
+            background: #00d9ff;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite;
+        }
+        
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+        
+        @keyframes bounce {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-10px); }
+        }
+        
+        /* 欢迎消息 */
+        .welcome-card {
+            background: rgba(0,217,255,0.1);
+            border: 1px solid rgba(0,217,255,0.2);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .welcome-card h3 {
+            color: #00d9ff;
+            margin-bottom: 12px;
+        }
+        
+        .welcome-card ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .welcome-card li {
+            padding: 6px 0;
+            color: #aaa;
+        }
+        
+        .welcome-card li::before {
+            content: '→ ';
+            color: #00d9ff;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🤖 MySQL AI 助手</h1>
+        <div class="status">
+            <div class="status-dot" id="statusDot"></div>
+            <span id="statusText">连接中...</span>
+        </div>
+    </div>
+    
+    <div class="quick-actions">
+        <span class="quick-action" onclick="sendQuick('查看当前数据库连接')">📊 查看连接</span>
+        <span class="quick-action" onclick="sendQuick('显示连接统计信息')">📈 连接统计</span>
+        <span class="quick-action" onclick="sendQuick('查看慢查询 TOP10')">🐢 慢查询</span>
+        <span class="quick-action" onclick="sendQuick('执行 SQL: SHOW DATABASES')">📁 数据库列表</span>
+        <span class="quick-action" onclick="sendQuick('查看 information_schema 表信息')">📋 表结构</span>
+        <span class="quick-action" onclick="sendQuick('帮我分析当前数据库健康状况')">🔍 健康检查</span>
+    </div>
+    
+    <div class="chat-container" id="chatContainer">
+        <div class="message assistant">
+            <div class="avatar">🤖</div>
+            <div class="message-content">
+                <div class="welcome-card">
+                    <h3>你好！我是 MySQL AI 助手 👋</h3>
+                    <p style="color: #ccc; margin-bottom: 12px;">
+                        我可以直接与你的 MySQL 数据库交互，帮你完成各种任务。
+                    </p>
+                    <ul>
+                        <li>查看数据库连接状态和统计</li>
+                        <li>执行 SQL 查询并分析结果</li>
+                        <li>识别慢查询和性能问题</li>
+                        <li>查看表结构和元数据</li>
+                        <li>数据库健康检查和建议</li>
+                    </ul>
+                </div>
+                <p>有什么可以帮你的？直接告诉我即可！</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="input-area">
+        <div class="input-wrapper">
+            <input type="text" id="userInput" 
+                   placeholder="输入问题，例如：查看当前有多少数据库连接..." 
+                   onkeypress="if(event.keyCode===13) sendMessage()">
+            <button id="sendBtn" onclick="sendMessage()">发送</button>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '';  // 同域
+        const chatContainer = document.getElementById('chatContainer');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        
+        // 检查连接状态
+        async function checkStatus() {
+            try {
+                const res = await fetch(`${API_BASE}/api/status`);
+                const data = await res.json();
+                if (data.status === 'ok') {
+                    statusDot.classList.add('connected');
+                    statusText.textContent = 'MCP 已连接';
+                } else {
+                    throw new Error('Status not ok');
+                }
+            } catch (e) {
+                statusDot.classList.remove('connected');
+                statusText.textContent = '未连接';
+            }
+        }
+        checkStatus();
+        setInterval(checkStatus, 10000);
+        
+        // 添加消息
+        function addMessage(content, isUser = false) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${isUser ? 'user' : 'assistant'}`;
+            
+            let formattedContent = content;
+            if (!isUser) {
+                // 处理代码块
+                formattedContent = content
+                    .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+                    .replace(/`([^`]+)`/g, '<code>$1</code>')
+                    .replace(/\n/g, '<br>')
+                    .replace(/(═|─|│)/g, '<span style="color:#666">$1</span>')
+                    .replace(/(✅|❌|⚠️|📊|📈|🐢|📁|📋|🔍)/g, '<span>$1</span>');
+            }
+            
+            msgDiv.innerHTML = `
+                <div class="avatar">${isUser ? '👤' : '🤖'}</div>
+                <div class="message-content">${formattedContent}</div>
+            `;
+            
+            chatContainer.appendChild(msgDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+        
+        // 显示加载动画
+        function showTyping() {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message assistant';
+            msgDiv.id = 'typing';
+            msgDiv.innerHTML = `
+                <div class="avatar">🤖</div>
+                <div class="message-content">
+                    <div class="typing-indicator">
+                        <span></span><span></span><span></span>
+                    </div>
+                </div>
+            `;
+            chatContainer.appendChild(msgDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+        
+        // 隐藏加载动画
+        function hideTyping() {
+            const typing = document.getElementById('typing');
+            if (typing) typing.remove();
+        }
+        
+        // 发送消息
+        async function sendMessage() {
+            const message = userInput.value.trim();
+            if (!message) return;
+            
+            // 禁用输入
+            userInput.disabled = true;
+            sendBtn.disabled = true;
+            
+            // 添加用户消息
+            addMessage(message, true);
+            userInput.value = '';
+            
+            // 显示加载动画
+            showTyping();
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/chat`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message })
+                });
+                
+                const data = await res.json();
+                hideTyping();
+                
+                if (data.error) {
+                    addMessage(`❌ 错误：${data.error}`);
+                } else if (data.response) {
+                    addMessage(data.response);
+                } else {
+                    addMessage('❌ 无响应');
+                }
+            } catch (e) {
+                hideTyping();
+                addMessage(`❌ 请求失败：${e.message}`);
+            }
+            
+            // 恢复输入
+            userInput.disabled = false;
+            sendBtn.disabled = false;
+            userInput.focus();
+        }
+        
+        // 快捷命令
+        function sendQuick(text) {
+            userInput.value = text;
+            sendMessage();
+        }
+        
+        // 获取可用工具
+        async function loadTools() {
+            try {
+                const res = await fetch(`${API_BASE}/api/list-tools`);
+                const tools = await res.json();
+                console.log('可用工具:', tools);
+            } catch (e) {
+                console.error('加载工具失败:', e);
+            }
+        }
+        loadTools();
+    </script>
+</body>
+</html>

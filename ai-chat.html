@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 运维助手</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f0f23;
+            color: #eee;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* 头部 */
+        header {
+            background: #16213e;
+            padding: 16px 24px;
+            border-bottom: 1px solid #1f3a5f;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        header h1 {
+            font-size: 18px;
+            color: #00d9ff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .status {
+            font-size: 12px;
+            color: #00c853;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #00c853;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        
+        /* 聊天区域 */
+        #chatContainer {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            max-width: 900px;
+            margin: 0 auto;
+            width: 100%;
+        }
+        
+        .message {
+            margin-bottom: 24px;
+            display: flex;
+            gap: 12px;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .message.user {
+            flex-direction: row-reverse;
+        }
+        
+        .avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+        
+        .avatar.ai { background: linear-gradient(135deg, #00d9ff, #0066ff); }
+        .avatar.user { background: linear-gradient(135deg, #667eea, #764ba2); }
+        
+        .message-content {
+            max-width: 75%;
+            padding: 14px 18px;
+            border-radius: 16px;
+            line-height: 1.6;
+            font-size: 15px;
+        }
+        
+        .message.ai .message-content {
+            background: #16213e;
+            border-top-left-radius: 4px;
+        }
+        
+        .message.user .message-content {
+            background: linear-gradient(135deg, #00d9ff, #0066ff);
+            color: #fff;
+            border-top-right-radius: 4px;
+        }
+        
+        /* 工具调用展示 */
+        .tool-call {
+            background: #0f0f23;
+            border: 1px solid #1f3a5f;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 12px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+        }
+        
+        .tool-call-header {
+            color: #00d9ff;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        
+        .tool-call-body {
+            color: #888;
+            white-space: pre-wrap;
+        }
+        
+        .tool-result {
+            background: #0a0a1a;
+            border-left: 3px solid #00c853;
+            padding: 10px;
+            margin-top: 10px;
+            font-size: 13px;
+            color: #aaa;
+        }
+        
+        /* 思考中动画 */
+        .thinking {
+            display: flex;
+            gap: 6px;
+            padding: 8px 0;
+        }
+        
+        .thinking-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #00d9ff;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+        
+        .thinking-dot:nth-child(1) { animation-delay: -0.32s; }
+        .thinking-dot:nth-child(2) { animation-delay: -0.16s; }
+        .thinking-dot:nth-child(3) { animation-delay: 0s; }
+        
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0.6); opacity: 0.5; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+        
+        /* 输入区域 */
+        #inputArea {
+            border-top: 1px solid #1f3a5f;
+            padding: 20px;
+            background: #0f0f23;
+        }
+        
+        #inputContainer {
+            max-width: 900px;
+            margin: 0 auto;
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+        
+        #messageInput {
+            flex: 1;
+            padding: 14px 18px;
+            background: #16213e;
+            border: 1px solid #1f3a5f;
+            border-radius: 12px;
+            font-size: 15px;
+            color: #eee;
+            resize: none;
+            max-height: 150px;
+            font-family: inherit;
+        }
+        
+        #messageInput:focus {
+            outline: none;
+            border-color: #00d9ff;
+        }
+        
+        #messageInput::placeholder {
+            color: #555;
+        }
+        
+        #sendBtn {
+            padding: 14px 28px;
+            background: linear-gradient(135deg, #00d9ff, #0066ff);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        #sendBtn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 217, 255, 0.3);
+        }
+        
+        #sendBtn:disabled {
+            background: #333;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        /* 欢迎语 */
+        .welcome {
+            text-align: center;
+            padding: 80px 20px;
+            color: #666;
+        }
+        
+        .welcome h2 {
+            font-size: 28px;
+            margin-bottom: 16px;
+            color: #00d9ff;
+        }
+        
+        .welcome p {
+            font-size: 15px;
+            color: #555;
+            max-width: 500px;
+            margin: 0 auto;
+            line-height: 1.8;
+        }
+        
+        .welcome-examples {
+            margin-top: 30px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+        }
+        
+        .example-chip {
+            background: #16213e;
+            border: 1px solid #1f3a5f;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            color: #888;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .example-chip:hover {
+            border-color: #00d9ff;
+            color: #00d9ff;
+        }
+        
+        /* 代码块 */
+        pre {
+            background: #0a0a1a;
+            padding: 12px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-size: 13px;
+            margin: 10px 0;
+        }
+        
+        code {
+            font-family: 'Courier New', monospace;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🤖 AI 运维助手</h1>
+        <div class="status">
+            <div class="status-dot"></div>
+            <span>在线</span>
+        </div>
+    </header>
+    
+    <div id="chatContainer">
+        <div class="welcome" id="welcome">
+            <h2>你好，我是 AI 运维助手</h2>
+            <p>我可以通过自然语言帮你查询数据库状态、系统负载、慢日志等信息。<br>我会自动调用相应的工具来获取数据。</p>
+            <div class="welcome-examples">
+                <span class="example-chip" onclick="useExample('查看数据库当前连接数')">📊 查看数据库当前连接数</span>
+                <span class="example-chip" onclick="useExample('172.26.113.96 的系统负载怎么样')">📈 系统负载查询</span>
+                <span class="example-chip" onclick="useExample('有哪些慢查询')">🐢 慢查询分析</span>
+                <span class="example-chip" onclick="useExample('172.19.33.19 的内存使用情况')">💾 内存使用查询</span>
+            </div>
+        </div>
+    </div>
+    
+    <div id="inputArea">
+        <div id="inputContainer">
+            <textarea 
+                id="messageInput" 
+                placeholder="输入问题，例如：查看数据库当前连接数..." 
+                rows="1"
+                onkeypress="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); sendMessage();}"
+                oninput="autoResize(this)"
+            ></textarea>
+            <button onclick="sendMessage()" id="sendBtn">发送</button>
+        </div>
+    </div>
+
+    <script>
+        let isStreaming = false;
+        
+        function autoResize(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = Math.min(textarea.scrollHeight, 150) + 'px';
+        }
+        
+        function useExample(text) {
+            document.getElementById('messageInput').value = text;
+            sendMessage();
+        }
+        
+        function formatContent(text) {
+            // 简单 markdown 格式化
+            return text
+                .replace(/```(\w*)\n?([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+                .replace(/`([^`]+)`/g, '<code>$1</code>')
+                .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n/g, '<br>');
+        }
+        
+        function addMessage(content, isUser = false, toolInfo = null) {
+            const container = document.getElementById('chatContainer');
+            const welcome = document.getElementById('welcome');
+            if (welcome) welcome.style.display = 'none';
+            
+            const message = document.createElement('div');
+            message.className = `message ${isUser ? 'user' : 'ai'}`;
+            
+            let toolHtml = '';
+            if (toolInfo) {
+                toolHtml = `
+                    <div class="tool-call">
+                        <div class="tool-call-header">🔧 调用工具：${toolInfo.name}</div>
+                        <div class="tool-call-body">${JSON.stringify(toolInfo.args, null, 2)}</div>
+                        ${toolInfo.result ? `<div class="tool-result">📥 结果：<pre>${JSON.stringify(toolInfo.result, null, 2).slice(0, 500)}${JSON.stringify(toolInfo.result, null, 2).length > 500 ? '...' : ''}</pre></div>` : ''}
+                    </div>
+                `;
+            }
+            
+            message.innerHTML = `
+                <div class="avatar ${isUser ? 'user' : 'ai'}">${isUser ? '👤' : '🤖'}</div>
+                <div class="message-content">${formatContent(content)}${toolHtml}</div>
+            `;
+            container.appendChild(message);
+            container.scrollTop = container.scrollHeight;
+            return message;
+        }
+        
+        function addThinkingMessage() {
+            const container = document.getElementById('chatContainer');
+            const welcome = document.getElementById('welcome');
+            if (welcome) welcome.style.display = 'none';
+            
+            const message = document.createElement('div');
+            message.className = 'message ai';
+            message.id = 'thinking-message';
+            message.innerHTML = `
+                <div class="avatar ai">🤖</div>
+                <div class="message-content">
+                    <div class="thinking">
+                        <div class="thinking-dot"></div>
+                        <div class="thinking-dot"></div>
+                        <div class="thinking-dot"></div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(message);
+            container.scrollTop = container.scrollHeight;
+            return message;
+        }
+        
+        function removeThinkingMessage() {
+            const thinking = document.getElementById('thinking-message');
+            if (thinking) thinking.remove();
+        }
+        
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const btn = document.getElementById('sendBtn');
+            const message = input.value.trim();
+            
+            if (!message || isStreaming) return;
+            
+            // 添加用户消息
+            addMessage(message.replace(/\n/g, '<br>'), true);
+            input.value = '';
+            input.style.height = 'auto';
+            
+            // 添加思考中消息
+            addThinkingMessage();
+            
+            isStreaming = true;
+            input.disabled = true;
+            btn.disabled = true;
+            
+            let fullResponse = '';
+            let responseMessage = null;
+            let toolCalls = [];
+            
+            try {
+                const response = await fetch('/api/chat/stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message })
+                });
+                
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    
+                    const chunk = decoder.decode(value);
+                    const lines = chunk.split('\n');
+                    
+                    for (const line of lines) {
+                        if (line.startsWith('event: ')) {
+                            const event = line.slice(7);
+                            const nextLine = lines[lines.indexOf(line) + 1];
+                            if (nextLine && nextLine.startsWith('data: ')) {
+                                const data = JSON.parse(nextLine.slice(6));
+                                
+                                switch(event) {
+                                    case 'thinking':
+                                        // 更新思考状态
+                                        break;
+                                    case 'tool_call':
+                                        toolCalls.push(data);
+                                        break;
+                                    case 'stream_chunk':
+                                        if (!responseMessage) {
+                                            removeThinkingMessage();
+                                            responseMessage = addMessage('');
+                                        }
+                                        fullResponse += data.delta;
+                                        responseMessage.querySelector('.message-content').innerHTML = 
+                                            formatContent(fullResponse) + '<span class="cursor"></span>';
+                                        document.getElementById('chatContainer').scrollTop = 
+                                            document.getElementById('chatContainer').scrollHeight;
+                                        break;
+                                    case 'complete':
+                                        if (responseMessage && toolCalls.length > 0) {
+                                            // 重新渲染消息，添加工具信息
+                                            responseMessage.querySelector('.message-content').innerHTML = 
+                                                formatContent(fullResponse) + 
+                                                toolCalls.map(tc => `
+                                                    <div class="tool-call">
+                                                        <div class="tool-call-header">🔧 ${tc.name}</div>
+                                                        <div class="tool-call-body">${JSON.stringify(tc.args, null, 2)}</div>
+                                                        ${tc.result ? `<div class="tool-result">📥 <pre>${JSON.stringify(tc.result, null, 2).slice(0, 300)}${JSON.stringify(tc.result, null, 2).length > 300 ? '...' : ''}</pre></div>` : ''}
+                                                    </div>
+                                                `).join('');
+                                        }
+                                        break;
+                                    case 'error':
+                                        removeThinkingMessage();
+                                        addMessage(`<span style="color: #ff5252;">${data.reply}</span>`);
+                                        break;
+                                }
+                            }
+                        }
+                    }
+                }
+                
+            } catch (error) {
+                removeThinkingMessage();
+                addMessage(`<span style="color: #ff5252;">请求失败：${error.message}</span>`);
+            } finally {
+                isStreaming = false;
+                input.disabled = false;
+                btn.disabled = false;
+                input.focus();
+            }
+        }
+    </script>
+</body>
+</html>
